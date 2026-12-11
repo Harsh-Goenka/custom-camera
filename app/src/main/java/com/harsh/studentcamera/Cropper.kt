@@ -102,6 +102,33 @@ object Cropper {
         )
     }
 
+    /**
+     * Quick, screen-sized picture of what will be saved (cropped if a frame is set),
+     * decoded straight from the camera file. Used for the preview after each shot.
+     */
+    fun previewBitmap(src: File, spec: Spec?, maxSide: Int): Bitmap? {
+        val rotation = rotationOf(src)
+        val decoder = (if (Build.VERSION.SDK_INT >= 31) BitmapRegionDecoder.newInstance(src.path)
+        else @Suppress("DEPRECATION") BitmapRegionDecoder.newInstance(src.path, false)) ?: return null
+        try {
+            val r = if (spec != null) {
+                val b = sensorBox(rotation, decoder.width, decoder.height, spec)
+                Rect(b[0], b[1], b[2], b[3])
+            } else Rect(0, 0, decoder.width, decoder.height)
+            if (r.width() < 16 || r.height() < 16) return null
+            var sample = 1
+            while (maxOf(r.width(), r.height()) / (sample * 2) >= maxSide) sample *= 2
+            val opts = BitmapFactory.Options().apply { inSampleSize = sample }
+            val bmp = decoder.decodeRegion(r, opts) ?: return null
+            if (rotation == 0) return bmp
+            val turned = Bitmap.createBitmap(bmp, 0, 0, bmp.width, bmp.height, Matrix().apply { postRotate(rotation.toFloat()) }, true)
+            if (turned !== bmp) bmp.recycle()
+            return turned
+        } finally {
+            decoder.recycle()
+        }
+    }
+
     private fun crop(src: File, out: File, spec: Spec) {
         val rotation = rotationOf(src)
         val decoder = if (Build.VERSION.SDK_INT >= 31) BitmapRegionDecoder.newInstance(src.path)

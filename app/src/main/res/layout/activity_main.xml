@@ -161,6 +161,39 @@
             android:textColor="@color/accent"
             android:textSize="13sp"
             android:textStyle="bold" />
+        <FrameLayout
+            android:id="@+id/reviewBox"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:background="@color/canvas"
+            android:clickable="true"
+            android:contentDescription="Photo just taken. Tap to close."
+            android:focusable="true"
+            android:visibility="gone">
+
+            <ImageView
+                android:id="@+id/reviewImage"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:importantForAccessibility="no"
+                android:padding="12dp"
+                android:scaleType="fitCenter" />
+
+            <TextView
+                android:id="@+id/reviewName"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="bottom|center_horizontal"
+                android:layout_marginBottom="16dp"
+                android:background="@drawable/bg_card"
+                android:paddingStart="14dp"
+                android:paddingTop="6dp"
+                android:paddingEnd="14dp"
+                android:paddingBottom="6dp"
+                android:textColor="@color/text"
+                android:textSize="15sp"
+                android:textStyle="bold" />
+        </FrameLayout>
     </FrameLayout>
 
     <!-- Last saved -->

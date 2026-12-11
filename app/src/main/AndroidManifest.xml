@@ -32,6 +32,7 @@
         </activity>
         <activity android:name=".SessionsActivity" android:screenOrientation="portrait" />
         <activity android:name=".GalleryActivity" android:screenOrientation="portrait" />
+        <activity android:name=".ViewerActivity" android:screenOrientation="portrait" />
         <activity
             android:name=".SettingsActivity"
             android:screenOrientation="portrait"

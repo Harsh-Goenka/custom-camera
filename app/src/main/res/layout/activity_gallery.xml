@@ -94,7 +94,7 @@
         android:layout_height="wrap_content"
         android:layout_marginTop="10dp"
         android:paddingStart="4dp"
-        android:text="Long-press a photo to select several"
+        android:text="Tap a photo to view it. Long-press to select several."
         android:textColor="@color/text_secondary"
         android:textSize="12sp" />
 

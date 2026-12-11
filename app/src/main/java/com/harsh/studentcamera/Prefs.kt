@@ -46,6 +46,16 @@ class Prefs(context: Context) {
         get() = sp.getBoolean("crop", true)
         set(v) = sp.edit().putBoolean("crop", v).apply()
 
+    /** Show the photo full screen for a moment after each shot. */
+    var reviewEnabled: Boolean
+        get() = sp.getBoolean("review", true)
+        set(v) = sp.edit().putBoolean("review", v).apply()
+
+    /** How long the photo stays up, 1–5 seconds. */
+    var reviewSeconds: Int
+        get() = sp.getInt("review_secs", 2).coerceIn(1, 5)
+        set(v) = sp.edit().putInt("review_secs", v.coerceIn(1, 5)).apply()
+
     var shutterSound: Boolean
         get() = sp.getBoolean("sound", true)
         set(v) = sp.edit().putBoolean("sound", v).apply()

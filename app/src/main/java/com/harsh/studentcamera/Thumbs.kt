@@ -21,9 +21,12 @@ object Thumbs {
         cache.snapshot().keys.filter { it.startsWith("$uri@") }.forEach { cache.remove(it) }
     }
 
-    fun load(context: Context, uriString: String, sizePx: Int): Bitmap? {
+    /** Screen-sized image for the full-screen viewer; not cached, so thumbnails stay in memory. */
+    fun loadLarge(context: Context, uriString: String, sizePx: Int): Bitmap? = load(context, uriString, sizePx, false)
+
+    fun load(context: Context, uriString: String, sizePx: Int, useCache: Boolean = true): Bitmap? {
         val key = "$uriString@$sizePx"
-        cache.get(key)?.let { return it }
+        if (useCache) cache.get(key)?.let { return it }
         val uri = Uri.parse(uriString)
         val resolver = context.contentResolver
         return runCatching {
@@ -46,7 +49,7 @@ object Thumbs {
             val out = if (degrees != 0f) {
                 Bitmap.createBitmap(bmp, 0, 0, bmp.width, bmp.height, Matrix().apply { postRotate(degrees) }, true)
             } else bmp
-            cache.put(key, out)
+            if (useCache) cache.put(key, out)
             out
         }.getOrNull()
     }

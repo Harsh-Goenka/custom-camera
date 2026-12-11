@@ -19,7 +19,7 @@ import kotlinx.coroutines.withContext
 
 /**
  * List / Index pattern (grid view of the session's photos).
- * Tap = pick one photo (Delete / Retake). Long-press = select several, then Delete.
+ * Tap = open the photo full screen. Long-press = select several, then Delete.
  */
 class GalleryActivity : AppCompatActivity() {
 
@@ -112,7 +112,7 @@ class GalleryActivity : AppCompatActivity() {
             }
             val ids = list.map { it.id }.toSet()
             selected.retainAll(ids)
-            if (!multiSelect && selected.isEmpty()) list.firstOrNull()?.let { selected.add(it.id) }
+            if (!multiSelect) selected.clear()
             if (multiSelect && list.isEmpty()) multiSelect = false
             adapter.notifyDataSetChanged()
             findViewById<View>(R.id.empty).visibility = if (list.isEmpty()) View.VISIBLE else View.GONE
@@ -131,9 +131,7 @@ class GalleryActivity : AppCompatActivity() {
 
     private fun exitMultiSelect() {
         multiSelect = false
-        val keep = selected.firstOrNull()
         selected.clear()
-        (keep ?: photos.firstOrNull()?.id)?.let { selected.add(it) }
         adapter.notifyDataSetChanged()
         updateBar()
     }
@@ -147,7 +145,7 @@ class GalleryActivity : AppCompatActivity() {
         (selectAll as TextView).text = if (photos.isNotEmpty() && selected.size == photos.size) "Clear" else "Select all"
 
         val sel = selectedPhotos()
-        bar.visibility = if (sel.isEmpty()) View.GONE else View.VISIBLE
+        bar.visibility = if (!multiSelect || sel.isEmpty()) View.GONE else View.VISIBLE
         if (sel.size == 1) {
             selectedLabel.text = "Selected"
             selectedName.text = sel[0].name
@@ -224,12 +222,14 @@ class GalleryActivity : AppCompatActivity() {
                 if (multiSelect) {
                     if (!selected.remove(p.id)) selected.add(p.id)
                     if (selected.isEmpty()) exitMultiSelect()
+                    notifyDataSetChanged()
+                    updateBar()
                 } else {
-                    selected.clear()
-                    selected.add(p.id)
+                    startActivity(
+                        Intent(this@GalleryActivity, ViewerActivity::class.java)
+                            .putExtra(ViewerActivity.EXTRA_PHOTO_ID, p.id)
+                    )
                 }
-                notifyDataSetChanged()
-                updateBar()
             }
             h.itemView.setOnLongClickListener {
                 if (!multiSelect) enterMultiSelect(p) else {

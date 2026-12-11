@@ -87,6 +87,18 @@ class SettingsActivity : AppCompatActivity() {
         }
 
         bindSwitch(R.id.crop, prefs.cropToFrame) { prefs.cropToFrame = it }
+        val secsView = findViewById<TextView>(R.id.reviewSeconds)
+        val timeRow = findViewById<View>(R.id.reviewTimeRow)
+        fun showSecs() {
+            secsView.text = "${prefs.reviewSeconds} s"
+            timeRow.alpha = if (prefs.reviewEnabled) 1f else 0.4f
+            findViewById<View>(R.id.reviewLess).isEnabled = prefs.reviewEnabled && prefs.reviewSeconds > 1
+            findViewById<View>(R.id.reviewMore).isEnabled = prefs.reviewEnabled && prefs.reviewSeconds < 5
+        }
+        bindSwitch(R.id.review, prefs.reviewEnabled) { prefs.reviewEnabled = it; showSecs() }
+        findViewById<View>(R.id.reviewLess).setOnClickListener { prefs.reviewSeconds -= 1; showSecs() }
+        findViewById<View>(R.id.reviewMore).setOnClickListener { prefs.reviewSeconds += 1; showSecs() }
+        showSecs()
         bindSwitch(R.id.hdr, prefs.hdr) { prefs.hdr = it }
         bindSwitch(R.id.grid, prefs.grid) { prefs.grid = it }
         bindSwitch(R.id.sound, prefs.shutterSound) { prefs.shutterSound = it }

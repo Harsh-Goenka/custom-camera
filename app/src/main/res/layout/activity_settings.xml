@@ -315,6 +315,92 @@
                 </LinearLayout>
             </LinearLayout>
 
+            <!-- After each photo -->
+            <TextView
+                style="@style/SectionLabel"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="20dp"
+                android:text="After each photo" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:background="@drawable/bg_card"
+                android:divider="@drawable/divider"
+                android:orientation="vertical"
+                android:showDividers="middle">
+
+                <androidx.appcompat.widget.SwitchCompat
+                    android:id="@+id/review"
+                    android:layout_width="match_parent"
+                    android:layout_height="56dp"
+                    android:paddingStart="16dp"
+                    android:paddingEnd="16dp"
+                    android:text="Show the photo"
+                    android:textColor="@color/text"
+                    android:textSize="15sp"
+                    app:thumbTint="@color/switch_thumb"
+                    app:trackTint="@color/switch_track" />
+
+                <LinearLayout
+                    android:id="@+id/reviewTimeRow"
+                    android:layout_width="match_parent"
+                    android:layout_height="56dp"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:paddingStart="16dp"
+                    android:paddingEnd="8dp">
+
+                    <TextView
+                        style="@style/RowText"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:text="Show for" />
+
+                    <ImageButton
+                        android:id="@+id/reviewLess"
+                        android:layout_width="44dp"
+                        android:layout_height="44dp"
+                        android:background="@drawable/bg_ripple_round"
+                        android:contentDescription="Shorter"
+                        android:padding="12dp"
+                                                android:scaleType="fitCenter"
+                        android:src="@drawable/ic_minus"
+                        app:tint="@color/text" />
+
+                    <TextView
+                        android:id="@+id/reviewSeconds"
+                        android:layout_width="56dp"
+                        android:layout_height="wrap_content"
+                        android:gravity="center"
+                        android:textColor="@color/text"
+                        android:textSize="15sp"
+                        android:textStyle="bold" />
+
+                    <ImageButton
+                        android:id="@+id/reviewMore"
+                        android:layout_width="44dp"
+                        android:layout_height="44dp"
+                        android:background="@drawable/bg_ripple_round"
+                        android:contentDescription="Longer"
+                        android:padding="12dp"
+                        android:scaleType="fitCenter"
+                        android:src="@drawable/ic_plus"
+                        app:tint="@color/text" />
+                </LinearLayout>
+            </LinearLayout>
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:paddingStart="4dp"
+                android:text="Tap the photo or press the shutter to close it early."
+                android:textColor="@color/text_secondary"
+                android:textSize="12sp" />
+
             <!-- Camera -->
             <TextView
                 style="@style/SectionLabel"

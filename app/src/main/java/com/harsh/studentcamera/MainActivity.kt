@@ -7,6 +7,8 @@ import android.content.pm.PackageManager
 import android.media.MediaActionSound
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.os.SystemClock
 import android.view.GestureDetector
 import android.view.MotionEvent
@@ -63,6 +65,11 @@ class MainActivity : AppCompatActivity(), SaveManager.Listener {
     private lateinit var galleryThumb: ImageView
     private lateinit var galleryIcon: ImageView
     private lateinit var shutter: ImageButton
+    private lateinit var reviewBox: View
+    private lateinit var reviewImage: ImageView
+    private lateinit var reviewName: TextView
+    private val uiHandler = Handler(Looper.getMainLooper())
+    private val hideReview = Runnable { closeReview() }
 
     private var camera: Camera? = null
     private var imageCapture: ImageCapture? = null
@@ -109,6 +116,10 @@ class MainActivity : AppCompatActivity(), SaveManager.Listener {
         galleryThumb = findViewById(R.id.galleryThumb)
         galleryIcon = findViewById(R.id.galleryIcon)
         shutter = findViewById(R.id.shutter)
+        reviewBox = findViewById(R.id.reviewBox)
+        reviewImage = findViewById(R.id.reviewImage)
+        reviewName = findViewById(R.id.reviewName)
+        reviewBox.setOnClickListener { closeReview() }
 
         preview.scaleType = PreviewView.ScaleType.FILL_CENTER
         sound.load(MediaActionSound.SHUTTER_CLICK)
@@ -169,6 +180,7 @@ class MainActivity : AppCompatActivity(), SaveManager.Listener {
 
     override fun onPause() {
         super.onPause()
+        closeReview()
         SaveManager.removeListener(this)
     }
 
@@ -316,6 +328,7 @@ class MainActivity : AppCompatActivity(), SaveManager.Listener {
             return
         }
         val capture = imageCapture ?: return
+        closeReview()
         // Ignore accidental double taps; otherwise the camera queues shots, so no waiting.
         val now = SystemClock.elapsedRealtime()
         if (now - lastShot < 350) return
@@ -348,9 +361,14 @@ class MainActivity : AppCompatActivity(), SaveManager.Listener {
             val opts = ImageCapture.OutputFileOptions.Builder(temp).build()
             capture.takePicture(opts, captureExecutor, object : ImageCapture.OnImageSavedCallback {
                 override fun onImageSaved(output: ImageCapture.OutputFileResults) {
+                    // Build the preview before the saver crops and moves the file.
+                    val shot = if (prefs.reviewEnabled) {
+                        runCatching { Cropper.previewBitmap(temp, spec, 1600) }.getOrNull()
+                    } else null
                     SaveManager.enqueue(this@MainActivity, p.id)
                     runOnUiThread {
                         savingName = p.name
+                        if (shot != null) showReview(shot, p.name)
                         refresh()
                     }
                 }
@@ -366,6 +384,23 @@ class MainActivity : AppCompatActivity(), SaveManager.Listener {
                     }
                 }
             })
+        }
+    }
+
+    private fun showReview(bmp: android.graphics.Bitmap, name: String) {
+        if (isFinishing) return
+        reviewImage.setImageBitmap(bmp)
+        reviewName.text = name
+        reviewBox.visibility = View.VISIBLE
+        uiHandler.removeCallbacks(hideReview)
+        uiHandler.postDelayed(hideReview, prefs.reviewSeconds * 1000L)
+    }
+
+    private fun closeReview() {
+        uiHandler.removeCallbacks(hideReview)
+        if (reviewBox.visibility == View.VISIBLE) {
+            reviewBox.visibility = View.GONE
+            reviewImage.setImageDrawable(null)
         }
     }
 
