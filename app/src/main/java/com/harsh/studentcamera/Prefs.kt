@@ -41,6 +41,11 @@ class Prefs(context: Context) {
         get() = sp.getBoolean("grid", true)
         set(v) = sp.edit().putBoolean("grid", v).apply()
 
+    /** Save only the part inside the mm frame. */
+    var cropToFrame: Boolean
+        get() = sp.getBoolean("crop", true)
+        set(v) = sp.edit().putBoolean("crop", v).apply()
+
     var shutterSound: Boolean
         get() = sp.getBoolean("sound", true)
         set(v) = sp.edit().putBoolean("sound", v).apply()

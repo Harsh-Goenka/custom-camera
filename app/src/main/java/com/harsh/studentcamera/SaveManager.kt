@@ -54,6 +54,8 @@ object SaveManager {
         val photo = db.photo(photoId) ?: return
         if (photo.status == Status.SAVED) return
         val temp = photo.tempPath?.let { File(it) }
+        // Finish a crop that a crash interrupted.
+        if (temp != null && !temp.exists()) runCatching { Cropper.applyIfPending(temp) }
         if (temp == null || !temp.exists() || temp.length() == 0L) {
             // A capture may still be running for a very recent row; leave it alone.
             if (System.currentTimeMillis() - photo.createdAt < 30_000) return
@@ -62,10 +64,18 @@ object SaveManager {
             return
         }
         val session = db.session(photo.sessionId) ?: run { db.removePhoto(photo); return }
+        // Keep only the frame area. If cropping itself fails, save the full photo rather than lose it.
+        try {
+            Cropper.applyIfPending(temp)
+        } catch (e: Throwable) {
+            if (temp.exists()) Cropper.discard(temp)
+        }
         try {
             val uri = Storage.save(context, temp, session, photo.name)
             db.markSaved(photo, uri.toString())
+            Thumbs.forget(uri.toString()) // a retake can reuse the same file address
             temp.delete()
+            Cropper.discard(temp)
             val saved = db.photo(photo.id) ?: photo
             main.post { listeners.toList().forEach { it.onSaved(saved) } }
         } catch (e: Throwable) {

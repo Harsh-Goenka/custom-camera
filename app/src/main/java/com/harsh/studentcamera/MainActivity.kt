@@ -7,6 +7,8 @@ import android.content.pm.PackageManager
 import android.media.MediaActionSound
 import android.os.Build
 import android.os.Bundle
+import android.os.SystemClock
+import android.view.GestureDetector
 import android.view.MotionEvent
 import android.view.ScaleGestureDetector
 import android.view.View
@@ -22,6 +24,8 @@ import androidx.camera.core.FocusMeteringAction
 import androidx.camera.core.ImageCapture
 import androidx.camera.core.ImageCaptureException
 import androidx.camera.core.Preview
+import androidx.camera.core.resolutionselector.AspectRatioStrategy
+import androidx.camera.core.resolutionselector.ResolutionSelector
 import androidx.camera.extensions.ExtensionMode
 import androidx.camera.extensions.ExtensionsManager
 import androidx.camera.lifecycle.ProcessCameraProvider
@@ -70,6 +74,8 @@ class MainActivity : AppCompatActivity(), SaveManager.Listener {
     private var retakeNumber: Int? = null
     private var savingName: String? = null
     private var boundHdr: Boolean? = null
+    private var zoomRatio = 1f
+    private var lastShot = 0L
 
     private val permissionLauncher =
         registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { result ->
@@ -198,8 +204,15 @@ class MainActivity : AppCompatActivity(), SaveManager.Listener {
         val base = CameraSelector.DEFAULT_BACK_CAMERA
 
         fun bind(selector: CameraSelector, hdr: Boolean) {
-            val previewUse = Preview.Builder().build().also { it.setSurfaceProvider(preview.surfaceProvider) }
+            val ratio = ResolutionSelector.Builder()
+                .setAspectRatioStrategy(AspectRatioStrategy.RATIO_4_3_FALLBACK_AUTO_STRATEGY)
+                .build()
+            val previewUse = Preview.Builder()
+                .setResolutionSelector(ratio)
+                .build()
+                .also { it.setSurfaceProvider(preview.surfaceProvider) }
             val capture = ImageCapture.Builder()
+                .setResolutionSelector(ratio)
                 .setCaptureMode(
                     if (hdr) ImageCapture.CAPTURE_MODE_MAXIMIZE_QUALITY
                     else ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY
@@ -211,6 +224,8 @@ class MainActivity : AppCompatActivity(), SaveManager.Listener {
                 provider.unbindAll()
                 camera = provider.bindToLifecycle(this, selector, previewUse, capture)
                 imageCapture = capture
+                zoomRatio = 1f
+                zoomButton.text = "1×"
             } catch (e: Exception) {
                 toast("Camera could not start")
             }
@@ -253,31 +268,43 @@ class MainActivity : AppCompatActivity(), SaveManager.Listener {
         val scale = ScaleGestureDetector(this, object : ScaleGestureDetector.SimpleOnScaleGestureListener() {
             override fun onScale(d: ScaleGestureDetector): Boolean {
                 val cam = camera ?: return false
-                val z = cam.cameraInfo.zoomState.value ?: return false
-                val next = (z.zoomRatio * d.scaleFactor).coerceIn(z.minZoomRatio, z.maxZoomRatio)
-                cam.cameraControl.setZoomRatio(next)
-                zoomButton.text = String.format(java.util.Locale.US, "%.1f×", next).replace(".0×", "×")
+                val z = cam.cameraInfo.zoomState.value
+                val min = z?.minZoomRatio ?: 1f
+                val max = z?.maxZoomRatio ?: 8f
+                // Track zoom ourselves: reading it back from the camera lags behind the fingers.
+                zoomRatio = (zoomRatio * d.scaleFactor).coerceIn(min, max)
+                cam.cameraControl.setZoomRatio(zoomRatio)
+                showZoom()
+                return true
+            }
+        })
+        val taps = GestureDetector(this, object : GestureDetector.SimpleOnGestureListener() {
+            override fun onSingleTapUp(e: MotionEvent): Boolean {
+                val cam = camera ?: return false
+                val point = preview.meteringPointFactory.createPoint(e.x, e.y)
+                cam.cameraControl.startFocusAndMetering(FocusMeteringAction.Builder(point).build())
                 return true
             }
         })
         preview.setOnTouchListener { _, ev ->
             scale.onTouchEvent(ev)
-            if (ev.action == MotionEvent.ACTION_UP && !scale.isInProgress && ev.pointerCount == 1) {
-                camera?.let { cam ->
-                    val point = preview.meteringPointFactory.createPoint(ev.x, ev.y)
-                    cam.cameraControl.startFocusAndMetering(FocusMeteringAction.Builder(point).build())
-                }
-            }
+            if (!scale.isInProgress) taps.onTouchEvent(ev)
             true
         }
     }
 
+    private fun showZoom() {
+        val r = (zoomRatio * 10f).toInt() / 10f
+        zoomButton.text = if (r % 1f == 0f) "${r.toInt()}×" else String.format(java.util.Locale.US, "%.1f×", r)
+    }
+
     private fun toggleZoom() {
         val cam = camera ?: return
-        val z = cam.cameraInfo.zoomState.value ?: return
-        val target = if (z.zoomRatio < 1.5f) 2f.coerceAtMost(z.maxZoomRatio) else 1f.coerceAtLeast(z.minZoomRatio)
-        cam.cameraControl.setZoomRatio(target)
-        zoomButton.text = if (target >= 2f) "2×" else "1×"
+        val z = cam.cameraInfo.zoomState.value
+        val max = z?.maxZoomRatio ?: 2f
+        zoomRatio = if (zoomRatio < 1.5f) 2f.coerceAtMost(max) else 1f
+        cam.cameraControl.setZoomRatio(zoomRatio)
+        showZoom()
     }
 
     // ---------- capture ----------
@@ -289,8 +316,16 @@ class MainActivity : AppCompatActivity(), SaveManager.Listener {
             return
         }
         val capture = imageCapture ?: return
-        shutter.isEnabled = false
+        // Ignore accidental double taps; otherwise the camera queues shots, so no waiting.
+        val now = SystemClock.elapsedRealtime()
+        if (now - lastShot < 350) return
+        lastShot = now
         val retake = retakeNumber
+        if (retake != null) retakeNumber = null
+        val spec = if (prefs.cropToFrame && overlay.width > 0 && overlay.height > 0) {
+            val b = FrameMath.fit(overlay.width.toFloat(), overlay.height.toFloat(), prefs.frameWidthMm, prefs.frameHeightMm)
+            Cropper.Spec(overlay.width.toFloat(), overlay.height.toFloat(), b.left, b.top, b.right, b.bottom)
+        } else null
 
         lifecycleScope.launch {
             val photo = try {
@@ -298,10 +333,10 @@ class MainActivity : AppCompatActivity(), SaveManager.Listener {
                     val p = db.reserve(s.id, retake)
                     val temp = SaveManager.tempFileFor(this@MainActivity, p.id)
                     db.setTempPath(p.id, temp.absolutePath)
+                    if (spec != null) Cropper.writeSpec(temp, spec)
                     p to temp
                 }
             } catch (e: Exception) {
-                shutter.isEnabled = true
                 toast("Could not start the photo. Try again.")
                 refresh()
                 return@launch
@@ -309,14 +344,13 @@ class MainActivity : AppCompatActivity(), SaveManager.Listener {
             val (p, temp) = photo
             if (prefs.shutterSound) sound.play(MediaActionSound.SHUTTER_CLICK)
             blink()
+            refresh()
             val opts = ImageCapture.OutputFileOptions.Builder(temp).build()
             capture.takePicture(opts, captureExecutor, object : ImageCapture.OnImageSavedCallback {
                 override fun onImageSaved(output: ImageCapture.OutputFileResults) {
                     SaveManager.enqueue(this@MainActivity, p.id)
                     runOnUiThread {
-                        if (retake != null) retakeNumber = null
                         savingName = p.name
-                        shutter.isEnabled = true
                         refresh()
                     }
                 }
@@ -324,8 +358,9 @@ class MainActivity : AppCompatActivity(), SaveManager.Listener {
                 override fun onError(e: ImageCaptureException) {
                     db.removePhoto(p)
                     temp.delete()
+                    Cropper.discard(temp)
                     runOnUiThread {
-                        shutter.isEnabled = true
+                        if (retake != null) retakeNumber = retake
                         toast("Photo not taken. Try again.")
                         refresh()
                     }

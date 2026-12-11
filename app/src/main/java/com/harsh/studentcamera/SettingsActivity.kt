@@ -86,6 +86,7 @@ class SettingsActivity : AppCompatActivity() {
             refreshDest()
         }
 
+        bindSwitch(R.id.crop, prefs.cropToFrame) { prefs.cropToFrame = it }
         bindSwitch(R.id.hdr, prefs.hdr) { prefs.hdr = it }
         bindSwitch(R.id.grid, prefs.grid) { prefs.grid = it }
         bindSwitch(R.id.sound, prefs.shutterSound) { prefs.shutterSound = it }
